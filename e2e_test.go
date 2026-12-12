@@ -73,6 +73,7 @@ func fixture(t *testing.T) string {
 	t.Helper()
 	d := t.TempDir()
 	write(t, filepath.Join(d, "src", "readme.txt"), "hello\n")
+	write(t, filepath.Join(d, "src", ".disk", "info"), "dot\n")
 	write(t, filepath.Join(d, "src", "docs", "Long File Name.md"), "# notes\n")
 	write(t, filepath.Join(d, "src", "a", "b", "c", "d", "e", "f", "g", "h", "i", "deep.txt"), "deep\n")
 	iso := filepath.Join(d, "test.iso")
@@ -83,7 +84,7 @@ func fixture(t *testing.T) string {
 func TestPackListExtract(t *testing.T) {
 	iso := fixture(t)
 	ls := fiso(t, nil, "ls", iso)
-	for _, want := range []string{"readme.txt", "docs/", "a/"} {
+	for _, want := range []string{"readme.txt", "docs/", "a/", ".disk/"} {
 		if !strings.Contains(ls, want) {
 			t.Errorf("ls missing %q:\n%s", want, ls)
 		}
@@ -92,6 +93,9 @@ func TestPackListExtract(t *testing.T) {
 	fiso(t, nil, "extract", iso, "-o", out)
 	if got := read(t, filepath.Join(out, "docs", "Long File Name.md")); got != "# notes\n" {
 		t.Errorf("long name content = %q", got)
+	}
+	if got := read(t, filepath.Join(out, ".disk", "info")); got != "dot\n" {
+		t.Errorf("dot folder content = %q", got)
 	}
 	if got := read(t, filepath.Join(out, "a", "b", "c", "d", "e", "f", "g", "h", "i", "deep.txt")); got != "deep\n" {
 		t.Errorf("deep content = %q", got)

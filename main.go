@@ -21,6 +21,8 @@ Usage:
   fiso version
 
 Without -o, add, rm and edit replace <iso> in place.
+add, rm and edit refuse to save when some entries can't exist on this system
+(they would be dropped); -force saves anyway. UDF images are read-only.
 `
 
 var errUsage = errors.New("bad usage")
@@ -101,11 +103,12 @@ func cmdExtract(args []string) error {
 func cmdAdd(args []string) error {
 	fs := flag.NewFlagSet("add", flag.ContinueOnError)
 	out := fs.String("o", "", "output ISO (default: replace input)")
+	force := fs.Bool("force", false, "save even if some entries can't be unpacked on this system")
 	pos, err := parseArgs(fs, args, 3, 3)
 	if err != nil {
 		return err
 	}
-	return modify(pos[0], *out, func(work string) error {
+	return modify(pos[0], *out, *force, func(work string) error {
 		return copyTree(pos[1], hostPath(work, pos[2]))
 	})
 }
@@ -113,11 +116,12 @@ func cmdAdd(args []string) error {
 func cmdRm(args []string) error {
 	fs := flag.NewFlagSet("rm", flag.ContinueOnError)
 	out := fs.String("o", "", "output ISO (default: replace input)")
+	force := fs.Bool("force", false, "save even if some entries can't be unpacked on this system")
 	pos, err := parseArgs(fs, args, 2, 2)
 	if err != nil {
 		return err
 	}
-	return modify(pos[0], *out, func(work string) error {
+	return modify(pos[0], *out, *force, func(work string) error {
 		p := hostPath(work, pos[1])
 		if _, err := os.Lstat(p); err != nil {
 			return fmt.Errorf("%s: not in ISO", pos[1])

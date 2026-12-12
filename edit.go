@@ -16,6 +16,7 @@ import (
 func cmdEdit(args []string) error {
 	fs := flag.NewFlagSet("edit", flag.ContinueOnError)
 	out := fs.String("o", "", "output ISO (default: replace input)")
+	force := fs.Bool("force", false, "save even if some entries can't be unpacked on this system")
 	pos, err := parseArgs(fs, args, 1, 2)
 	if err != nil {
 		return err
@@ -25,6 +26,9 @@ func cmdEdit(args []string) error {
 		*out = src
 	}
 	rel := isoRel(argOr(pos, 1, "/"))
+	if err := checkRebuildable(src); err != nil {
+		return err
+	}
 
 	img, err := openISO(src)
 	if err != nil {
@@ -54,7 +58,9 @@ func cmdEdit(args []string) error {
 	if _, err := os.Stat(work); err != nil {
 		var skipped []string
 		err = img.copyOut(".", work, &skipped)
-		warnSkipped(skipped)
+		if err == nil {
+			err = refuseSkipped(skipped, *force)
+		}
 		if err != nil {
 			img.Close()
 			os.RemoveAll(work)

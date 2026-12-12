@@ -147,3 +147,17 @@ func TestEditToNewFile(t *testing.T) {
 		}
 	}
 }
+
+func TestRefusesUDF(t *testing.T) {
+	iso := fixture(t)
+	f, err := os.OpenFile(iso, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteAt([]byte("\x00BEA01\x01"), 30*2048)
+	f.Close()
+	out, err := exec.Command(bin, "rm", iso, "/readme.txt").CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "UDF") {
+		t.Fatalf("expected UDF refusal, got err=%v\n%s", err, out)
+	}
+}

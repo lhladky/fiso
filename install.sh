@@ -38,7 +38,7 @@ echo "Downloading $asset..."
 get "$url/$asset" "$tmp/fiso" || fail "download failed: $url/$asset (no build for $os/$arch?)"
 get "$url/sha256sums.txt" "$tmp/sums" || fail "download failed: $url/sha256sums.txt"
 
-want=$(awk -v a="$asset" '$2 == a {print $1}' "$tmp/sums")
+want=$(awk -v a="$asset" '{ sub(/^\*/, "", $2) } $2 == a { print $1 }' "$tmp/sums")
 if command -v sha256sum >/dev/null; then
   have=$(sha256sum "$tmp/fiso" | awk '{print $1}')
 elif command -v shasum >/dev/null; then

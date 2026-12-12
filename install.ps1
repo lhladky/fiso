@@ -27,7 +27,7 @@ function Install-Fiso {
         Invoke-WebRequest -UseBasicParsing -Uri "$url/$asset" -OutFile "$tmp\fiso.exe"
         Invoke-WebRequest -UseBasicParsing -Uri "$url/sha256sums.txt" -OutFile "$tmp\sums.txt"
 
-        $want = (Get-Content "$tmp\sums.txt" | Where-Object { ($_ -split '\s+')[1] -eq $asset } | ForEach-Object { ($_ -split '\s+')[0] })
+        $want = (Get-Content "$tmp\sums.txt" | Where-Object { "$(($_ -split '\s+')[1])".TrimStart('*') -eq $asset } | ForEach-Object { ($_ -split '\s+')[0] })
         $have = (Get-FileHash "$tmp\fiso.exe" -Algorithm SHA256).Hash
         if (-not $want -or $want -ne $have.ToLower()) { throw "fiso install: checksum mismatch for $asset" }
 

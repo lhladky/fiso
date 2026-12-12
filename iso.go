@@ -131,6 +131,36 @@ func warnSkipped(skipped []string) {
 	}
 }
 
+// refuseSkipped stops a rebuild that would silently drop entries that couldn't be unpacked here.
+func refuseSkipped(skipped []string, force bool) error {
+	warnSkipped(skipped)
+	if len(skipped) > 0 && !force {
+		return fmt.Errorf("saving would drop the %d entries above from the ISO; rerun with -force to accept that", len(skipped))
+	}
+	return nil
+}
+
+// checkRebuildable refuses images with a UDF filesystem: fiso rebuilds from the ISO 9660 tree only,
+// so UDF-only content would be lost.
+func checkRebuildable(p string) error {
+	f, err := os.Open(p)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	buf := make([]byte, 6)
+	for s := int64(16); s < 64; s++ {
+		if _, err := f.ReadAt(buf, s*2048); err != nil {
+			return nil
+		}
+		switch string(buf[1:6]) {
+		case "BEA01", "NSR02", "NSR03":
+			return fmt.Errorf("%s has a UDF filesystem; fiso can read it but can't rebuild it without losing UDF content", p)
+		}
+	}
+	return nil
+}
+
 func (im *image) copyOut(rel, dst string, skipped *[]string) error {
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		return err
@@ -240,9 +270,12 @@ func hostSafe(name string, seen map[string]bool) bool {
 }
 
 // modify unpacks src, applies change to the unpacked tree and writes the result to out (src when empty).
-func modify(src, out string, change func(work string) error) error {
+func modify(src, out string, force bool, change func(work string) error) error {
 	if out == "" {
 		out = src
+	}
+	if err := checkRebuildable(src); err != nil {
+		return err
 	}
 	work, err := os.MkdirTemp(filepath.Dir(out), ".fiso-work-")
 	if err != nil {
@@ -260,7 +293,9 @@ func modify(src, out string, change func(work string) error) error {
 	if err != nil {
 		return err
 	}
-	warnSkipped(skipped)
+	if err := refuseSkipped(skipped, force); err != nil {
+		return err
+	}
 	if err := change(work); err != nil {
 		return err
 	}
@@ -310,7 +345,7 @@ func writeISO(work, out, label string, boot *bootInfo) error {
 		return err
 	}
 	err = fs.Finalize(iso9660.FinalizeOptions{
-		RockRidge: true, Joliet: true, DeepDirectories: true,
+		RockRidge: true, Joliet: true, DeepDirectories: true, Normalize: true,
 		VolumeIdentifier: label, ElTorito: boot.elTorito(),
 	})
 	b.Close()
